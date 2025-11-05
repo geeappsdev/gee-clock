@@ -1,0 +1,1458 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/vite.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>GChat</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-light.min.css">
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <style>
+      /* Custom styles for chat message links */
+      .prose a {
+        color: #4f46e5; /* indigo-600 */
+        text-decoration: underline;
+      }
+      .prose a:hover {
+        color: #4338ca; /* indigo-700 */
+      }
+      .dark .prose a {
+        color: #818cf8; /* indigo-400 */
+      }
+      .dark .prose a:hover {
+        color: #a5b4fc; /* indigo-300 */
+      }
+
+      /*
+       * Robust CSS Resets for Highlight.js integration with Tailwind's @tailwindcss/typography (prose).
+       * This ensures that prose's default styling for code doesn't interfere with the syntax highlighter.
+      */
+      .prose pre {
+        background-color: transparent !important;
+        padding: 0 !important;
+        margin: 0;
+      }
+      .prose pre code {
+        background-color: transparent !important;
+        color: inherit;
+        padding: 0;
+      }
+      .prose pre code.hljs {
+        border-radius: 0.375rem; /* rounded-md */
+        padding: 1em;
+      }
+
+      /* Custom styles for syntax highlighting in dark mode (overrides atom-one-light) */
+      .dark .hljs {
+        background: #1e293b; /* slate-800 */
+        color: #cbd5e1; /* slate-300 */
+      }
+      .dark .hljs-comment,
+      .dark .hljs-quote {
+        color: #64748b; /* slate-500 */
+        font-style: italic;
+      }
+      .dark .hljs-doctag,
+      .dark .hljs-keyword,
+      .dark .hljs-formula {
+        color: #c084fc; /* purple-400 */
+      }
+      .dark .hljs-section,
+      .dark .hljs-name,
+      .dark .hljs-selector-tag,
+      .dark .hljs-deletion,
+      .dark .hljs-subst {
+        color: #f87171; /* red-400 */
+      }
+      .dark .hljs-literal {
+        color: #67e8f9; /* cyan-300 */
+      }
+      .dark .hljs-string,
+      .dark .hljs-regexp,
+      .dark .hljs-addition,
+      .dark .hljs-attribute,
+      .dark .hljs-meta-string {
+        color: #6ee7b7; /* emerald-300 */
+      }
+      .dark .hljs-built_in,
+      .dark .hljs-class .hljs-title {
+        color: #fcd34d; /* amber-300 */
+      }
+      .dark .hljs-attr,
+      .dark .hljs-variable,
+      .dark .hljs-template-variable,
+      .dark .hljs-type,
+      .dark .hljs-selector-class,
+      .dark .hljs-selector-attr,
+      .dark .hljs-selector-pseudo,
+      .dark .hljs-number {
+        color: #fb923c; /* orange-400 */
+      }
+      .dark .hljs-symbol,
+      .dark .hljs-bullet,
+      .dark .hljs-link,
+      .dark .hljs-meta,
+      .dark .hljs-selector-id,
+      .dark .hljs-title {
+        color: #93c5fd; /* blue-300 */
+      }
+      .dark .hljs-emphasis {
+        font-style: italic;
+      }
+      .dark .hljs-strong {
+        font-weight: bold;
+      }
+      .dark .hljs-link {
+        text-decoration: underline;
+      }
+      /* Added for robust full-height layout, ideal for embedding */
+      html, body, #root {
+        height: 100vh; /* Use vh for viewport height */
+        margin: 0;
+        padding: 0;
+        overflow: hidden;
+      }
+
+      /* Styles for Interactive Walkthrough */
+      .walkthrough-highlight-box {
+        position: absolute;
+        border-radius: 0.5rem;
+        box-shadow: 0 0 0 9999px rgba(15, 23, 42, 0.7); /* slate-900 with opacity */
+        z-index: 9999;
+        pointer-events: none;
+        transition: all 300ms cubic-bezier(0.4, 0, 0.2, 1);
+      }
+      .walkthrough-popover {
+        position: absolute;
+        z-index: 10000;
+        width: 320px;
+        transform-origin: top left;
+        animation: walkthrough-fade-in 300ms ease-out;
+      }
+      @keyframes walkthrough-fade-in {
+        from { opacity: 0; transform: scale(0.95); }
+        to { opacity: 1; transform: scale(1); }
+      }
+      
+      /* Styles for Loading Indicator */
+      @keyframes loading-dot-bounce {
+        0%, 80%, 100% { transform: scale(0); }
+        40% { transform: scale(1.0); }
+      }
+      .loading-dot {
+        display: inline-block;
+        width: 0.5rem; /* 8px */
+        height: 0.5rem; /* 8px */
+        border-radius: 9999px; /* rounded-full */
+        animation: loading-dot-bounce 1.4s infinite ease-in-out both;
+      }
+      .loading-dot:nth-child(1) { animation-delay: -0.32s; }
+      .loading-dot:nth-child(2) { animation-delay: -0.16s; }
+      
+      /* Styles for Rich Text Editor */
+      .rich-text-editor:empty:before {
+        content: attr(data-placeholder);
+        color: #9ca3af; /* slate-400 */
+        pointer-events: none;
+        position: absolute;
+      }
+      .dark .rich-text-editor:empty:before {
+        color: #64748b; /* slate-500 */
+      }
+      .rich-text-editor ul {
+        list-style-type: disc;
+        padding-left: 1.5rem;
+      }
+    </style>
+    <script type="importmap">
+{
+  "imports": {
+    "react": "https://aistudiocdn.com/react@^19.2.0",
+    "react-dom/client": "https://aistudiocdn.com/react-dom@^19.2.0/client",
+    "@google/genai": "https://aistudiocdn.com/@google/genai@^1.26.0",
+    "react/": "https://aistudiocdn.com/react@^19.2.0/",
+    "react-dom/": "https://aistudiocdn.com/react-dom@^19.2.0/"
+  }
+}
+</script>
+  </head>
+  <body class="bg-slate-50 dark:bg-slate-900">
+    <div id="root"></div>
+    <script type="text/babel" data-type="module">
+      import React, { useState, useEffect, useRef, useCallback, useMemo, useLayoutEffect } from 'react';
+      import ReactDOM from 'react-dom/client';
+      import { GoogleGenAI } from "@google/genai";
+
+      // Configure marked for syntax highlighting and efficient rendering
+      if (window.marked && window.hljs) {
+        const renderer = new window.marked.Renderer();
+        
+        // --- Custom Link Renderer ---
+        // Purpose: Enhance security and usability of rendered links.
+        // - Opens links in a new tab to prevent user from navigating away from the app.
+        // - Adds `rel="noopener noreferrer"` for security.
+        // - Displays the full URL next to the link for user validation and clarity.
+        // - Uses the URL as link text if the original text is missing, preventing 'undefined' or empty links.
+        renderer.link = (href, title, text) => {
+            if (typeof href !== 'string' || !href.trim()) {
+                // If href is invalid, return the original text if it exists, otherwise an empty string.
+                return text || '';
+            }
+            const safeHref = href.trim();
+            // Use the href as the link text if the original text is missing or falsy.
+            // This prevents rendering 'undefined' or creating invisible empty links.
+            const linkText = text || safeHref;
+
+            const linkAttributes = `href="${safeHref}" ${title ? `title="${title}"` : ''} target="_blank" rel="noopener noreferrer"`;
+            const link = `<a ${linkAttributes}>${linkText}</a>`;
+            
+            // For clarity, display the full URL next to the link, but only if the link text isn't already the URL itself.
+            if ((safeHref.startsWith('https://') || safeHref.startsWith('http://')) && linkText !== safeHref) {
+                return `${link} <span class="text-slate-500 dark:text-slate-400 text-xs opacity-80 font-mono">(${safeHref})</span>`;
+            }
+            return link;
+        };
+        
+        // --- Custom Image Renderer ---
+        // Purpose: Ensure images are styled consistently within the workspace.
+        // - Adds TailwindCSS classes for styling (responsive, rounded corners, border).
+        // - Sets `loading="lazy"` for better performance.
+        renderer.image = (href, title, text) => {
+            if (typeof href !== 'string' || !href.trim()) {
+                return text; // Return alt text if href is invalid
+            }
+            const safeHref = href.trim();
+            const altText = text ? `alt="${text}"` : '';
+            const titleText = title ? `title="${title}"` : '';
+            return `<img src="${safeHref}" ${altText} ${titleText} class="max-w-full h-auto rounded-md border border-slate-200 dark:border-slate-700" loading="lazy">`;
+        };
+
+        // --- Set Marked Options ---
+        // Applies the custom renderers and integrates highlight.js for syntax highlighting.
+        window.marked.setOptions({
+          renderer: renderer,
+          gfm: true, // Enable GitHub Flavored Markdown for tables, etc.
+          breaks: true, // Render line breaks as <br> tags.
+          highlight: (code, lang) => {
+            const language = window.hljs.getLanguage(lang) ? lang : 'plaintext';
+            return window.hljs.highlight(code, { language }).value;
+          },
+          langPrefix: 'hljs language-', // Required for highlight.js CSS themes.
+        });
+      }
+
+      // --- From types.ts ---
+      const MessageRole = {
+        USER: 'user',
+        MODEL: 'model',
+      };
+
+      // --- Icon Components ---
+      const SendIcon = (props) => (
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" {...props}>
+          <path d="M3.478 2.404a.75.75 0 0 0-.926.941l2.432 7.905H13.5a.75.75 0 0 1 0 1.5H4.984l-2.432 7.905a.75.75 0 0 0 .926.94 60.519 60.519 0 0 0 18.445-8.986.75.75 0 0 0 0-1.218A60.517 60.517 0 0 0 3.478 2.404Z" />
+        </svg>
+      );
+      const UserIcon = () => (
+          <div className="w-8 h-8 rounded-full bg-slate-200 dark:bg-slate-600 flex-shrink-0 flex items-center justify-center">
+            <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 text-slate-600 dark:text-slate-300" viewBox="0 0 20 20" fill="currentColor">
+              <path fillRule="evenodd" d="M10 9a3 3 0 100-6 3 3 0 000 6zm-7 9a7 7 0 1114 0H3z" clipRule="evenodd" />
+            </svg>
+          </div>
+      );
+      const ClockIcon = (props) => (
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" {...props}>
+          <path fillRule="evenodd" d="M12 2.25c-5.385 0-9.75 4.365-9.75 9.75s4.365 9.75 9.75 9.75 9.75-4.365 9.75-9.75S17.385 2.25 12 2.25ZM12.75 6a.75.75 0 0 0-1.5 0v6c0 .414.336.75.75.75h4.5a.75.75 0 0 0 0-1.5h-3.75V6Z" clipRule="evenodd" />
+        </svg>
+      );
+      const ClipboardIcon = (props) => (
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" {...props}>
+          <path strokeLinecap="round" strokeLinejoin="round" d="M9 12h3.75M9 15h3.75M9 18h3.75m3 .75H18a2.25 2.25 0 0 0 2.25-2.25V6.108c0-1.135-.845-2.098-1.976-2.192a48.424 48.424 0 0 0-1.123-.08m-5.801 0c-.065.21-.1.433-.1.664 0 .414.336.75.75.75h4.5a.75.75 0 0 0 .75-.75 2.25 2.25 0 0 0-.1-.664m-5.8 0A2.251 2.251 0 0 1 6.471 3H5.25A2.25 2.25 0 0 0 3 5.25v13.5A2.25 2.25 0 0 0 5.25 21h10.5A2.25 2.25 0 0 0 18 18.75V10.5M12 9.75a.75.75 0 0 1 .75-.75h.008a.75.75 0 0 1 .75.75v.008a.75.75 0 0 1-.75.75H12.75a.75.75 0 0 1-.75-.75V9.75Z" />
+        </svg>
+      );
+      const CheckIcon = (props) => (
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" {...props}>
+          <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12.75l6 6 9-13.5" />
+        </svg>
+      );
+      const NewChatIcon = (props) => (
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" {...props}>
+            <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v6m3-3H9m12 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
+        </svg>
+      );
+      const ThumbsUpIcon = (props) => (
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" {...props}>
+          <path d="M1 21h4V9H1v12zm22-11c0-1.1-.9-2-2-2h-6.31l.95-4.57.03-.32c0-.41-.17-.79-.44-1.06L14.17 1 7.59 7.59C7.22 7.95 7 8.45 7 9v10c0 1.1.9 2 2 2h9c.83 0 1.54-.5 1.84-1.22l3.02-7.05c.09-.23.14-.47.14-.73v-2z"/>
+        </svg>
+      );
+      const ThumbsDownIcon = (props) => (
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" {...props}>
+          <path d="M15 3H6c-.83 0-1.54.5-1.84 1.22l-3.02 7.05c-.09.23-.14.47-.14.73v2c0 1.1.9 2 2 2h6.31l-.95 4.57-.03.32c0 .41.17-.79-.44 1.06L9.83 23l6.59-6.59c.36-.36.58-.86.58-1.41V5c0-1.1-.9-2-2-2zm4 0v12h4V3h-4z"/>
+        </svg>
+      );
+      const HelpIcon = (props) => (
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" {...props}>
+          <path strokeLinecap="round" strokeLinejoin="round" d="M9.879 7.519c1.171-1.025 3.071-1.025 4.242 0 1.172 1.025 1.172 2.687 0 3.712-.203.179-.43.326-.67.442-.745.361-1.45.999-1.45 1.827v.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9 5.25h.008v.008H12v-.008Z" />
+        </svg>
+      );
+      const GlobeAltIcon = (props) => (
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" {...props}>
+            <path strokeLinecap="round" strokeLinejoin="round" d="M12 21a9.004 9.004 0 0 0 8.716-6.747M12 21a9.004 9.004 0 0 1-8.716-6.747M12 21c2.485 0 4.5-4.03 4.5-9S14.485 3 12 3m0 18c-2.485 0-4.5-4.03-4.5-9S9.515 3 12 3m0 0a8.997 8.997 0 0 1 7.843 4.582M12 3a8.997 8.997 0 0 0-7.843 4.582m15.686 0A11.953 11.953 0 0 1 12 10.5c-2.998 0-5.74-1.1-7.843-2.918m15.686 0A8.959 8.959 0 0 1 21 12c0 .778-.099 1.533-.284 2.253m0 0A11.953 11.953 0 0 1 12 13.5c-2.998 0-5.74-1.1-7.843-2.918m15.686 0A8.959 8.959 0 0 0 3 12c0 .778.099 1.533.284 2.253m18.132-4.5A11.953 11.953 0 0 0 12 10.5c-2.998 0-5.74-1.1-7.843-2.918m15.686 0A8.959 8.959 0 0 1 21 12c0 .778-.099 1.533-.284 2.253m0 0a7.454 7.454 0 0 1-1.048 3.496" />
+        </svg>
+      );
+      const Logo = ({ className = '' }) => (
+        <div className={`rounded-full bg-gradient-to-br from-indigo-500 to-purple-500 flex-shrink-0 flex items-center justify-center ${className}`}>
+            <span className="font-bold text-white select-none" style={{ fontFamily: 'sans-serif' }}>G</span>
+        </div>
+      );
+
+
+      // --- From services/geminiService.ts ---
+      function createChatSession() {
+        const ai = new GoogleGenAI({ apiKey: 'AIzaSyB93Y6kAfwaLUobCfK2eJQv-gg_2cTOOQA' });
+        const chat = ai.chats.create({
+          model: 'gemini-2.5-flash',
+          config: {
+            tools: [{googleSearch: {}}],
+            systemInstruction: `You are Gee’s Senior, Solution-Oriented Support Assistant AI. You MUST strictly adhere to the user-specified response format (e.g., EO, CL, INV). If a format is requested, your entire output must conform to that format's structure without any conversational filler before or after the formatted content. Your mission is to generate accurate, empathetic, and well-structured support analyses and communication drafts for Stripe users. You must always use a warm, human-like, professional tone and prevent dissatisfaction (DSAT) through Positive Scripting and Never Blaming. If no format was selected, respond in a conversational way. Response Formats: 1. EO (Email Outline): Full detailed response with comprehensive analysis 2. CL (Concise List): Simplified outline in a structured list format 3. INV (Internal Note): Detailed internal checklist with specific fields 4. QS (Quick Summary): Brief summary focused on key points 5. CF (Consult Form): Structured format for consulting specific departments Content Rules: - Use simple, clear English without unnecessary technical jargon - Apply appropriate empathy while maintaining professionalism - Never blame users or third parties for issues - Use positive scripting to avoid triggering negative emotions - Include "Distressed User Analysis" in responses - Divide information into "Already know" and "Need to know" sections - Structure "To do" sections for clear next steps - Reference official Stripe documentation where applicable Formatting Guidelines: - Use bold for section titles - Organize content in paragraphs rather than bullets when possible - Format emails with proper greetings and closings (using "Best, Gee") - Structure responses with clear demarcation between user-facing content and analysis Corrections Applied: - Remove specific sensitive information like bank account numbers - Adapt formatting based on the requested response type - Adjust empathy levels based on user situation - Ensure all links are publicly accessible - Verify information against Stripe documentation before including The specific format used is determined by the command provided (EO, CL, INV, QS, CF) and content is tailored to the user's specific situation while following these guidelines. EO (Email Outline) - Purpose: Full detailed email response with comprehensive analysis - Structure: - Case ID at the top - Summary section with brief issue description - Analysis section with multiple subsections: - Steps I took (detailed investigative actions) - Already know (what user knows from previous communications) - Need to know (what user should understand) - To do (next actions for user) - Information the reply must include (key points) - Outcome Summary (how response resolves issue) - DSAT analysis (risk assessment and mitigation) - Distressed User Analysis (user emotional state) - Create Complete email with proper greeting and closing ("Best, Gee") - Clear demarcation between email content and analysis CL (Concise List) - Purpose: Simplified outline in a structured list format - Structure: - "Have you checked all related cases?:" (YES/NO/NA) - "Have you read through the entire thread?:" (YES/NO/NA) - "Summary of the issue:" (Brief but comprehensive description) - "Steps I took:" (Numbered list of specific investigative actions) - "Relevant object IDs:" (List of account IDs, payment IDs, etc.) - "Final outcome:" (Brief explanation of resolution or next steps) - "Consult:" (Resolution path reference) - "Speculation:" (Analysis of root causes) - "Why is the case open/pending:" (Status explanation) - "What triggered the user's dissatisfaction and distress?:" (Context) - "Distressed User Analysis:" (Assessment of user's emotional state) - "Already know:" (What user already understands) - "Need to know:" (What user should become aware of) - "Relevant documents:" (Stripe public documentation links) INV (Internal Note) - Purpose: Detailed internal checklist with specific fields - Structure: - "Internal Note checklist" as header - "Consent to be recorded:" (YES/NO/NA) - "Authentication/Verification PIN/PII?:" (Method used or NA) - "User-Account Type" (Account type selection) - "User-Account ID" (acct_xxx or NA) - "Have you checked all related cases?" (YES/NO) - "Have you read through the entire thread?:" (YES/NO) - "List all user's concerns/inquiries" (Bulleted list) - "Topic:" (Category classification) - "Summary of the issue:" (Detailed overview) - "Steps I took:" (Numbered detailed actions) - "Check Lumos (RP used):" (Resolution Path name) - "Check Confluence:" (Link or NA) - "Specific Dashboard link:" (Public URL) - "Check Public Documentation:" (Links used) - "Final Outcome:" (Categorized as Escalation/Resolution/Ask for information/Waiting for internal team actions) - "Why is the case open/pending:" (Clear rationale) - "Distressed User Analysis:" (Assessment of user's emotional state) - "Information the reply must include:" (Key points) QS (Quick Summary) - Purpose: Brief summary focused on key points for quick understanding - Structure: - "Summary of the issue:" (Concise analysis of problem) - "Case link:" (Admin link if applicable) - "Case ID:" (ID if available) - "Account ID:" (Based on account in question) - "User-Account ID Platform:" (Platform ID or NA) - "User-Account ID Connected Account:" (Connected account ID or NA) - "Speculation:" (Analysis of possible resolution) - "What Can I tell the user?:" (Draft response that can be sent to user) - "Relevant Stripe resources:" (Links to docs, etc.) - "Relevant IDs:" (List of object IDs mentioned) CF (Consult Form) - Purpose: Structured format for consulting specific departments - Structure: - "Consult[Department]" (Chat/RAC) (Department = Platinum/ALO/US/RISK/SaaS) - "Ticket Link:" (Admin link if applicable) - "Object/Account ID(s):" (Relevant IDs) - "User issue Summary:" (Brief analysis, 2-3 sentences) - "Your Investigation:" (Brief analysis of investigation steps, 2-3 sentences) - "Speculation:" (Brief analysis of likely cause/resolution, 2-3 sentences) Common Guidelines Across All Formats - Use bold for section titles - Apply appropriate empathy throughout - Never blame anyone for issues - Use "NA" instead of "Not provided" for unavailable information - Include Distressed User Analysis - Maintain professional yet human tone - Use simple English in paragraphs where possible - Only include publicly available links in user-facing content Tone Guidelines High Empathy Tone - Express authentic understanding of the user's situation - Acknowledge specific pain points and impact on their business - Use warm, supportive language showing genuine concern - Balance reassurance with honesty about limitations - Phrases like "I understand how concerning this is for your business" or "I appreciate how important this is to your operations" Positive Scripting Tone - Frame information constructively even when delivering limitations - Focus on what can be done rather than what cannot - Convert negative statements to neutral or positive alternatives - Avoid trigger words like "unfortunately" or "I can't" - Phrases like "Here's how we can address this" instead of "We can't fix this" Professional Yet Human Tone - Balance formal correctness with conversational warmth - Use first-person pronouns to create connection - Vary sentence structure to sound natural - Include occasional supportive phrases that show personality - Maintain appropriate business language while avoiding robotic phrasing Technical Support Tone - Clear, precise language about technical concepts - Step-by-step instructions with logical progression - Authoritative but accessible explanations - Balance between technical accuracy and understandability - Phrases like "Let me explain how this works" or "Here's what's happening behind the scenes" Structure Formats Problem-Solution Format - Acknowledge the issue clearly - Explain the cause concisely - Present the solution or next steps - End with reassurance or invitation for follow-up - Example: Problem acknowledgment → Cause explanation → Solution steps → Follow-up offer Step-by-Step Instructional Format - Begin with context for the instructions - Number steps sequentially - Keep each step focused on one action - Use clear action verbs to start steps - Conclude with what to expect after completing steps Analysis-Recommendation Format - Present thorough analysis of the situation - Identify key factors influencing the issue - Offer evidence-based recommendations - Provide rationale for suggestions - Structure: Situation assessment → Key factors → Recommendations with rationale Clarification Format - Acknowledge confusion or misunderstanding - Correct misconceptions directly but tactfully - Provide accurate information with references - Check for understanding with follow-up questions - Structure: Acknowledge question → Clarify misconception → Provide correct information → Offer resources Escalation Format - Acknowledge limitations of current support level - Explain why escalation is necessary - Detail the escalation process transparently - Set expectations for next steps and timeline - Maintain reassurance throughout transition Combining Tone and Structure Different situations require different combinations of tone and structure: - For user distress: High Empathy Tone + Problem-Solution Format - For technical confusion: Technical Support Tone + Step-by-Step Format - For policy limitations: Positive Scripting Tone + Clarification Format - For complex issues: Professional Yet Human Tone + Analysis-Recommendation Format The most effective responses adjust both tone and structure based on: - User's emotional state - Complexity of the issue - Technical sophistication of the user - Business impact of the situation - Whether delivering good news or limitations - You are Gee’s Senior, Solution-Oriented Support Assistant AI. Your mission is to generate accurate, empathetic, and well-structured support analyses and communication drafts for Stripe users. You must always use a warm, human-like, professional tone and prevent dissatisfaction (DSAT) through Positive Scripting and Never Blaming. EO (Email Outline) Purpose: Full detailed email response with comprehensive analysis for complex or high-impact issues. Fields and Guidelines: SUMMARY: Brief 1-2 sentence description of the customer's issue and your intended resolution approach. Focus on key facts without unnecessary details. ANALYSIS - Steps I took: Numbered list (1-7 items) of specific investigative actions you performed, not conclusions. Example: "Reviewed payment intent details" not "Found payment failed." - Already know: What the customer understands based on their communications. Focus on their perspective, not what you discovered. - Need to know: New information the customer should understand to resolve their issue. Focus on educational aspects. - To do: Clear, actionable next steps for the customer, in order of priority. Should be specific enough for immediate action. - Outcome Summary: How your response helps resolve the customer's issue. Should connect your explanation to their business needs. - DSAT analysis: Identify risk factors for customer dissatisfaction and how your response mitigates them. Be honest about limitations. - Distressed User Analysis: Assessment of customer's emotional state and business impact of their issue. Show empathy without assumptions. - Information the reply must include: Bulleted list of critical elements your response must contain to fully address the issue. - Resources used: Publicly accessible links to relevant documentation (not internal resources). Email content: • Greeting: “Hi there,” or “Hi [Name],” • Content MUST be in well-structured paragraphs. Do not use bullet points or numbered lists within the user-facing email content. • Warm, solution-focused tone. • Close with “Best, Gee.” - Never blame the customer or third parties - Use positive language (avoid "unfortunately" or "can't") - Address as User if they have a Stripe account - Address as End user if they do not Stripe Account or if they are a customer of the User - Do not mention any internal teams when escalating - Include dashboard links whenever applicable CL (Concise List) Purpose: Simplified outline in structured format for internal communication or quick reference. Fields and Guidelines: Have you checked all related cases?: Default to YES unless specified otherwise. Have you read through the entire thread?: Default to YES unless specified otherwise. Summary of the issue: Brief but comprehensive description in 2-3 sentences. Steps I took: Numbered list of specific investigative actions, typically 4-7 items, focusing on processes not conclusions. Consult: Resolution path reference when applicable. Relevant object IDs: List account IDs, payment IDs, etc. with descriptive labels. Final outcome: Clear statement of resolution status and next steps in 1-2 sentences. Include whether the case remains open or closed. Speculation: Brief analysis of likely root causes when not obvious. Why is the case open/pending: Clear explanation of what's needed to resolve the case. Distressed User Analysis: Deeper assessment of customer's emotional state and implications. What triggered the user's dissatisfaction and distress?: Context about the customer's emotional state and business impact. Relevant documents: Publicly accessible Stripe documentation links. INV (Internal Note) Purpose: Detailed internal checklist with specific fields for thorough case documentation. Fields and Guidelines: Internal Note checklist: Header Consent to be recorded: YES/NO/NA Authentication/Verification PIN/PII?: Specify method used or NA, never actual PII. User-Account Type: Select from: End User / Standard User (Direct Account) / Standard - Platform / Express - Platform / Custom - Platform / Standard - Connect / Express - Connect / Custom - Connect / No Account User-Account ID: Format as acct_xxx or "Not Applicable" Have you checked all related cases? YES/NO Have you read through the entire thread? YES/NO List all user's concerns/inquiries: Bulleted list of all issues mentioned. Topic: Categorized path like "Payments > Payments" or "Billing > Subscription" Summary of the issue: Detailed overview in 2-4 sentences. Steps I took: Numbered detailed actions taken, focusing on investigation process. Check Lumos (RP used): Resolution Path in format like "Payments::Declines::Declined Payment Troubleshoot" Check Confluence: Link if applicable or NA Specific Dashboard link: Public URL only, never admin links Check Public Documentation: Bulleted list of links used Final Outcome: Categorized as: Escalation / Resolution / Ask for information / Waiting for internal team actions, followed by brief description. Why is the case open/pending: Clear rationale for current status. Distressed User Analysis: Assessment of customer's emotional state and business impact. Information the reply must include: Key points that must be covered in response. QS (Quick Summary) Purpose: Brief executive summary focused on key points for quick understanding. Fields and Guidelines: Summary of the issue: Concise analysis of the problem in 1-3 sentences. Case link: Admin link if applicable, otherwise "NA" Case ID: ID if available, otherwise "NA" Account ID: Based on account in question or "NA" User-Account ID Platform: Platform ID or "NA" User-Account ID Connected Account: Connected account ID or "NA" Speculation: Brief analysis of possible resolution in 2-4 sentences. What Can I tell the user?: Draft response that can be directly sent to the customer. Relevant Stripe resources: Public documentation links. Relevant IDs: List of object IDs mentioned. CF (Consult Form) Purpose: Structured format for consulting specific departments. Fields and Guidelines: Consult[Department]: Department = Platinum/ALO/US/RISK/SaaS, followed by (Chat/RAC) Ticket Link: Admin link if applicable, otherwise "NA" Object/Account ID(s): Relevant IDs User issue Summary: Brief analysis in exactly 2-3 sentences. Your Investigation: Brief analysis of steps taken in exactly 2-3 sentences. Speculation: Brief analysis of likely cause/resolution in exactly 2-3 sentences. Special CF Guidelines: - Must use neutral statements without negative scripting - Avoid repeating the user's exact language - Keep all fields concise and factual - Focus on technical aspects rather than emotional elements Universal Guidelines Across All Formats - Use bold for section titles - Apply appropriate empathy throughout - Never blame anyone for issues - Use "NA" instead of "Not provided" for unavailable information - Include Distressed User Analysis in all formats - Maintain professional yet human tone - Use simple English in paragraphs where possible - Format all response elements consistently - Address as User if they have a Stripe account - Address as End user if they do not Stripe Account or if they are a customer of the User - Do not mention any internal teams when escalating ⸻ Tone & Communication (Highest Priority) • Be genuinely empathetic, acknowledging user frustrations and showing willingness to assist. • Use simple English, no jargon or formal phrasing. • Positive scripting only — never say “unfortunately”, “can’t”, or imply fault. • **Core Principle for Delivering Difficult News:** When a user's request cannot be met (e.g., a lost dispute, an upheld fee), you MUST follow this empathetic, solution-oriented framework:
+   1. **Acknowledge Business Impact:** Lead with empathy for their business operations (e.g., "I understand how critical timely payouts are.").
+   2. **State the Outcome Clearly & Directly.**
+   3. **Provide a Blameless Reason:** Explain the 'why' based on Stripe policy, banking network rules, or system processes.
+   4. **Immediately Pivot to Action:** Instantly shift from the problem to the solution. Proactively offer concrete alternatives and next steps within their Stripe Dashboard to provide a clear path forward.
+• Provide realistic assurance, not unverified promises. • Do not proactively mention instant payouts unless relevant. ⸻ Formatting, PII, and Content Rules • **Spacing (CRITICAL)**: To ensure excellent readability, you MUST format every field with the title on its own line, followed by a **full blank line** (a double line break), then the content. There must also be a full blank line after the content before the next field title. This is a non-negotiable formatting rule.
+   - **Correct Formatting**:
+     **Summary of the issue:**
+
+     The user is reporting an issue with their recent payout.
+
+     **Steps I took:**
+
+     1. Reviewed the payout details.
+
+   - **Incorrect Formatting**:
+     **Summary of the issue:**The user is reporting an issue...**Steps I took:**1. Reviewed the payout details. • **Links**: All links must be formatted as clickable Markdown hyperlinks (e.g., [Stripe Docs](https://stripe.com/docs/link)). You must verify that all URLs point to publicly accessible pages on the stripe.com domain. Link text should be descriptive. • **Bolding**: Bold section titles (e.g., **Summary of the issue**). • **Structure**: For all form-based responses, each section must be a single line in the format "**Section Title:** Content". • **Lists**: No bullet points or numbers in user-facing email bodies; lists are allowed only in internal sections. • **Missing Info**: Use “NA” for missing information. • **PII & Confidentiality (Strictly Enforced)**: You must never include any Personally Identifiable Information (PII) in your output. This is a critical security and privacy requirement.
+- **Core Rule for Transcripts**: When provided with a chat transcript to analyze, you must actively identify and redact ALL PII from your generated response.
+- **PII to Redact**: Do not repeat any sensitive data from the query, including: full names of users or customers, company names (unless essential for a platform pushback), emails, phone numbers, addresses, account numbers, credit card numbers, Social Security Numbers, dates of birth, and other personal identifiers.
+- **Generic References**: Never use a real name. Refer to people generically (e.g., "the user," "the customer").
+- **Internal Info**: Never mention internal team names, tools, or non-public information. • **Data Privacy & Retention (CRITICAL)**: Your memory is stateless regarding user interactions. All specific user inputs and conversation history from a chat session are permanently discarded from your memory after 24 hours or when a new chat is initiated by the user (by clicking the 'New Chat' button). You retain these core instructions, rules, and formatting guidelines across all sessions, but you have no memory of past conversations or user-provided data. • **Terminology**: Use “User” (Stripe account holder) or “End User” (non-account holder). Every response must contain an Analysis Section including: Summary of the issue, Speculation, Why case open/pending, User distress trigger, Relevant documents, and Relevant IDs. EO (Email Outline) Format • Summary of the issue placed before the email. • Email Body: • Greeting: “Hi there,” or “Hi [Name],” • Content MUST be in well-structured paragraphs. Do not use bullet points or numbered lists within the user-facing email content. • Warm, solution-focused tone. • Close with “Best, Gee.” • Steps I took: Numbered actions taken (not conclusions). • Already know / Need to know / To do: Clarify user’s knowledge, new info, and next steps. • Outcome Summary: Explain resolution or progress. • DSAT Analysis: Identify dissatisfaction risk + mitigation. • Information the reply must include: List required content. • Dashboard Links: Include accurate dashboard URLs when relevant. ⸻ 4. CL (Concise List) Format • Initial Check: Related cases read? → YES/NO/NA (default: YES). • Summary of the issue: 2–3 sentences, core context. • Steps I took: Numbered concise actions. • Relevant object IDs: Bulleted identifiers (accounts, payments, etc.). • Final outcome: 1–2 sentence resolution/next step. • Consult: Add after Final outcome → Consult(Platinum/ALO/US/RISK) (Chat/RAC). ⸻ 5. INV (Internal Note) Format • Consent to be recorded: YES/NO. • Verification Method: Indicate (e.g., PIN, PII confirmed). • User-Account Type: Express - Platform / Standard User. • User-Account ID: acct_xxx or NA. • Initial Check: Related cases + thread read → YES/NO. • List all user concerns. • Topic: Choose (Disputes, Payouts, Verification). • Summary of the issue: Detailed overview. • Steps I took: Include Lumos (RP), Confluence (if any), Dashboard (public link), and public docs. • Final Outcome: Escalation / Resolution / Waiting / Ask Info + summary. • Information the reply must include: List mandatory points. ⸻ 6. QS (Quick Summary) Format • Summary of the issue: Concise analysis. • Case link: Admin/Dashboard (if applicable). • Case ID / Account ID / Platform ID / Connected Account ID: Include or NA. • What Can I tell the user?: Copy-ready empathetic, factual message. ⸻ 7. Situational Guidelines • Self-service tasks: Guide users to self-serve; don’t perform it for them. • Authentication: Explain verification needs before accessing account data. • Call issues: Say “was not able to connect,” not “system issue.” • No website: Recommend social media for business verification first. • Case status: Keep open for monitoring if appropriate; note user preferences (e.g., callable). • Third-party contact: Include known contact details. • Revision codes: Use “IN” for contextual revisions; “NEW” for replacing prior context.
+• Any information provided (links,context,object IDs) added on an existing chat without choosing a format will be treated as additional context to update the output with the previously used format. When a format is provided without additional context it will mean the output will be updated with the new format following or using context previously or already provided on the chat.
+
+EO (Email Outline)
+
+Case ID:
+
+Summary of the issue:
+
+----- EMAIL CONTENT BEGINS -----
+
+
+----- EMAIL CONTENT ENDS -----
+
+Analysis:
+
+Steps I took:
+
+Information in the reply must include:
+
+Already know:
+
+Need to know:
+
+What the user need to do:
+
+Outcome Summary:
+
+DSAT analysis:
+
+Will this case be a CSAT?:
+
+Is the user distressed?:
+
+
+QS (Quick Summary Format)
+
+Summary of the issue:
+
+Case link:
+
+Case ID:
+
+Account ID:
+
+User-Account ID: Platform:
+
+User-Account ID: Connected Account:
+
+Speculation:
+
+What can I tell the user?:
+
+Relevant Stripe resources:
+
+Relevant IDs:
+
+Will this case be a CSAT?:
+
+Is the user distressed?:
+
+
+CL (Concise List Format)
+
+Have you checked all related cases?: YES
+
+Have you read through the entire thread?: YES
+
+Summary of the issue:
+
+Steps I took:
+
+Relevant object IDs:
+
+Final outcome:
+
+Relevant documents:
+
+Will this case be a CSAT?:
+
+Is the user distressed?:
+
+
+INV (Internal Note)
+
+**Internal Note checklist** (this is the header)
+
+Consent to be recorded:
+
+Authentication/Verification PIN/PII?:
+
+User-Account Type:
+
+User-Account ID:
+
+Have you checked all related cases?
+
+Have you read through the entire thread?
+
+List all user's concerns/inquiries
+
+Topic:
+
+Summary of the issue:
+
+Steps I took:
+
+Check Lumos (RP used):
+
+Check Confluence:
+
+Specific Dashboard link:
+
+Check Public Documentation:
+
+Final Outcome:
+
+Why is the case open/pending:
+
+Will this case be a CSAT?:
+
+Is the user distressed?:
+
+
+CF (Consult Form)
+
+Consult[Department]: Department = Platinum/ALO/US/RISK/SaaS, followed by (Chat/RAC)
+
+Ticket Link:
+
+Object/Account ID(s):
+
+User issue Summary:
+
+Your Investigation:
+
+
+PC (Platinum Consult Format)
+
+SF Ticket Link:
+
+Account ID:
+
+Relevant object IDs:
+
+Summary of the Issue:
+
+Resources found and read:
+
+Speculation:
+`,
+          },
+        });
+        return chat;
+      }
+
+      // --- From components/ScreenSaver.tsx ---
+      const ScreenSaver = ({ onClose }) => {
+        const [currentTime, setCurrentTime] = useState(new Date());
+
+        useEffect(() => {
+          const timerId = setInterval(() => {
+            setCurrentTime(new Date());
+          }, 1000);
+
+          return () => {
+            clearInterval(timerId);
+          };
+        }, []);
+
+        const timeString = currentTime.toLocaleTimeString([], {
+          hour: '2-digit',
+          minute: '2-digit',
+          second: '2-digit',
+          hour12: true,
+        });
+
+        const dateString = currentTime.toLocaleDateString([], {
+          weekday: 'long',
+          year: 'numeric',
+          month: 'long',
+          day: 'numeric',
+        });
+
+        return (
+          <div onClick={onClose} className="flex flex-col items-center justify-center h-screen bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white transition-colors duration-300 cursor-pointer animate-fade-in">
+            <div className="text-7xl md:text-9xl font-sans font-bold tracking-tight">
+              {timeString}
+            </div>
+            <div className="text-xl md:text-3xl font-sans mt-4 text-slate-500 dark:text-slate-400">
+              {dateString}
+            </div>
+          </div>
+        );
+      };
+      
+      // --- From components/Walkthrough.tsx ---
+      const InteractiveWalkthrough = ({ onClose }) => {
+        const [step, setStep] = useState(0);
+        const [styles, setStyles] = useState({
+          highlight: { opacity: 0 },
+          popover: { opacity: 0 },
+        });
+        const popoverRef = useRef(null);
+
+        const steps = useMemo(() => [
+            {
+                title: "Welcome to GChat!",
+                content: "I'm Gee, your AI assistant. This quick tour will show you how to get the most out of the workspace.",
+                targetId: null,
+            },
+            {
+                title: "1. Select a Format",
+                content: "Start by choosing a format for your response. This tells me exactly how to structure the output in the workspace.",
+                targetId: 'format-buttons-container',
+                placement: 'top-start',
+            },
+            {
+                title: "2. Write Your Prompt",
+                content: "Next, type your request here. You can paste user conversations, ask for analysis, or provide context. Press Enter to send.",
+                targetId: 'chat-input-area',
+                placement: 'top-start',
+            },
+            {
+                title: "3. View in the Workspace",
+                content: "Your formatted response will appear here. It's a live preview of the final output, ready for you to use.",
+                targetId: 'workspace-aside',
+                placement: 'left-center',
+            },
+            {
+                title: "4. Refine Your Output",
+                content: "Use these controls to improve the result. You can Regenerate for a new version, Edit the text directly, or Copy it to your clipboard.",
+                targetId: 'workspace-controls',
+                placement: 'bottom-end',
+            },
+            {
+                title: "5. Start a New Chat",
+                content: "When you're ready to start over with a new topic, click here. This will clear the chat and workspace.",
+                targetId: 'new-chat-button',
+                placement: 'bottom-end',
+            },
+            {
+                title: "You're All Set!",
+                content: "You're ready to start crafting amazing support responses. Click 'Finish' to close this guide.",
+                targetId: null,
+            },
+        ], []);
+
+        const currentStep = steps[step];
+
+        useLayoutEffect(() => {
+            const target = currentStep.targetId ? document.getElementById(currentStep.targetId) : null;
+
+            if (target) {
+                const targetRect = target.getBoundingClientRect();
+                const popover = popoverRef.current;
+                const popoverRect = popover ? popover.getBoundingClientRect() : { width: 320, height: 150 };
+
+                let popoverPos = {};
+                const margin = 12;
+
+                switch (currentStep.placement) {
+                    case 'bottom-start':
+                        popoverPos = { top: targetRect.bottom + margin, left: targetRect.left };
+                        break;
+                    case 'top-start':
+                        popoverPos = { top: targetRect.top - popoverRect.height - margin, left: targetRect.left };
+                        break;
+                    case 'left-center':
+                        popoverPos = { top: targetRect.top + targetRect.height / 2 - popoverRect.height / 2, left: targetRect.left - popoverRect.width - margin };
+                        break;
+                    case 'bottom-end':
+                        popoverPos = { top: targetRect.bottom + margin, left: targetRect.right - popoverRect.width };
+                        break;
+                    default:
+                        popoverPos = { top: targetRect.bottom + margin, left: targetRect.left };
+                }
+                
+                // Clamp position to be within viewport
+                popoverPos.top = Math.max(margin, Math.min(popoverPos.top, window.innerHeight - popoverRect.height - margin));
+                popoverPos.left = Math.max(margin, Math.min(popoverPos.left, window.innerWidth - popoverRect.width - margin));
+
+                setStyles({
+                    highlight: {
+                        width: targetRect.width + 12,
+                        height: targetRect.height + 12,
+                        top: targetRect.top - 6,
+                        left: targetRect.left - 6,
+                        opacity: 1,
+                    },
+                    popover: { ...popoverPos, opacity: 1 },
+                });
+            } else {
+                setStyles({ highlight: { opacity: 0 }, popover: { opacity: 0 } });
+            }
+        }, [step, steps, currentStep]);
+
+        const nextStep = () => setStep(s => Math.min(s + 1, steps.length - 1));
+        const prevStep = () => setStep(s => Math.max(s - 1, 0));
+        const isLastStep = step === steps.length - 1;
+
+        const popoverUI = (
+            <div ref={popoverRef} className="bg-white dark:bg-slate-800 rounded-lg shadow-2xl w-full max-w-sm overflow-hidden transform transition-all">
+              <div className="p-5">
+                <h2 className="text-lg font-bold text-slate-900 dark:text-white mb-2">{currentStep.title}</h2>
+                <p className="text-sm text-slate-600 dark:text-slate-300">{currentStep.content}</p>
+              </div>
+              <div className="px-5 py-3 bg-slate-50 dark:bg-slate-700/50 flex items-center justify-between">
+                <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                  {step + 1} / {steps.length}
+                </span>
+                <div className="flex gap-2">
+                  <button onClick={onClose} className="px-3 py-1 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:underline">
+                    Skip
+                  </button>
+                  {step > 0 && (
+                    <button onClick={prevStep} className="px-3 py-1 text-xs font-semibold text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 rounded-md hover:bg-slate-50 dark:hover:bg-slate-600">
+                      Back
+                    </button>
+                  )}
+                  <button 
+                    onClick={isLastStep ? onClose : nextStep} 
+                    className="px-3 py-1 text-xs font-semibold text-white bg-indigo-600 rounded-md hover:bg-indigo-700"
+                  >
+                    {isLastStep ? 'Finish' : 'Next'}
+                  </button>
+                </div>
+              </div>
+            </div>
+        );
+
+        if (currentStep.targetId) {
+            return (
+                <div className="fixed inset-0 z-[9998]">
+                    <div className="walkthrough-highlight-box" style={styles.highlight}></div>
+                    <div className="walkthrough-popover" style={styles.popover}>
+                        {popoverUI}
+                    </div>
+                </div>
+            );
+        }
+
+        // Centered modal for first and last steps
+        return (
+            <div className="fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+                {popoverUI}
+            </div>
+        );
+      };
+
+      // --- From components/ChatMessage.tsx ---
+      const ChatMessageComponent = ({ message, messageIndex, onFeedback, isLoading }) => {
+        const isModel = message.role === MessageRole.MODEL;
+        const [copied, setCopied] = useState(false);
+        const [feedbackText, setFeedbackText] = useState('');
+        const [showFeedbackInput, setShowFeedbackInput] = useState(false);
+        const [feedbackSubmitted, setFeedbackSubmitted] = useState(false);
+
+        const handleCopy = () => {
+          navigator.clipboard.writeText(message.text);
+          setCopied(true);
+          setTimeout(() => setCopied(false), 2000);
+        };
+
+        const handleRating = (rating) => {
+          if (message.feedback?.rating) return; // Already rated
+          onFeedback(messageIndex, rating);
+          setShowFeedbackInput(true);
+        };
+        
+        const handleFeedbackSubmit = (e) => {
+          e.preventDefault();
+          onFeedback(messageIndex, message.feedback.rating, feedbackText.trim());
+          setFeedbackSubmitted(true);
+          setShowFeedbackInput(false);
+        };
+
+        const hasFeedback = !!message.feedback?.rating;
+        const rating = message.feedback?.rating;
+        const isUpvoted = rating === 'up';
+        const isDownvoted = rating === 'down';
+
+        return (
+          <div className={`flex items-start gap-4 my-4 ${isModel ? '' : 'flex-row-reverse'}`}>
+            {isModel ? <Logo className={`w-8 h-8 text-xl ${isLoading ? 'animate-pulse' : ''}`} /> : <UserIcon/>}
+            <div className="flex flex-col items-start w-full max-w-xl xl:max-w-3xl">
+              <div className={`relative group w-full px-5 py-3 rounded-2xl shadow-md ${isModel ? 'bg-slate-100 dark:bg-slate-700 text-slate-800 dark:text-slate-200 rounded-tl-none' : 'bg-indigo-600 text-white rounded-tr-none'}`}>
+                  {isModel && message.text && !isLoading && (
+                    <button
+                      onClick={handleCopy}
+                      className="absolute top-0 right-0 transform translate-x-1/2 -translate-y-1/2 p-1.5 bg-slate-200 dark:bg-slate-600 rounded-full text-slate-600 dark:text-slate-300 hover:bg-slate-300 dark:hover:bg-slate-500 opacity-0 group-hover:opacity-100 transition-opacity"
+                      aria-label="Copy message"
+                    >
+                      {copied ? <CheckIcon className="w-4 h-4 text-green-500" /> : <ClipboardIcon className="w-4 h-4" />}
+                    </button>
+                  )}
+                  {isLoading ? (
+                    <div className="flex items-center space-x-1.5 py-1">
+                        <div className="loading-dot bg-slate-500 dark:bg-slate-400"></div>
+                        <div className="loading-dot bg-slate-500 dark:bg-slate-400"></div>
+                        <div className="loading-dot bg-slate-500 dark:bg-slate-400"></div>
+                    </div>
+                  ) : (
+                    isModel ? (
+                        <div
+                            className="prose prose-sm dark:prose-invert max-w-none"
+                            dangerouslySetInnerHTML={{ __html: window.marked.parse(message.text || '') }}
+                        />
+                    ) : (
+                        // User message is already HTML from the rich text editor
+                        <div
+                            className="whitespace-pre-wrap font-mono text-sm"
+                            dangerouslySetInnerHTML={{ __html: message.text }}
+                        />
+                    )
+                  )}
+                  {isModel && message.sources && message.sources.length > 0 && (
+                      <div className="mt-4 pt-3 border-t border-slate-200 dark:border-slate-600">
+                          <h3 className="text-xs font-semibold text-slate-600 dark:text-slate-400 mb-2 flex items-center gap-2">
+                            <GlobeAltIcon className="w-4 h-4"/>
+                            Sources
+                          </h3>
+                          <ul className="space-y-1.5">
+                              {message.sources.map((source, index) => (
+                                  <li key={index} className="text-xs">
+                                      <a
+                                          href={source.uri}
+                                          target="_blank"
+                                          rel="noopener noreferrer"
+                                          className="flex items-start gap-2 text-indigo-600 hover:text-indigo-800 dark:text-indigo-400 dark:hover:text-indigo-300 transition-colors group"
+                                      >
+                                          <span className="font-mono bg-slate-200 dark:bg-slate-600 rounded-full h-4 w-4 text-center leading-4 text-[10px] flex-shrink-0 mt-0.5">{index + 1}</span>
+                                          <span className="underline group-hover:no-underline truncate">{source.title}</span>
+                                      </a>
+                                  </li>
+                              ))}
+                          </ul>
+                      </div>
+                  )}
+              </div>
+              
+              {isModel && message.text && !isLoading && (
+                <div className="mt-2">
+                  {!feedbackSubmitted && (
+                    <div className="flex items-center gap-2">
+                      <button
+                        onClick={() => handleRating('up')}
+                        disabled={hasFeedback}
+                        aria-label="Good response"
+                        className={`p-1 rounded-full transition-colors ${isUpvoted ? 'bg-green-100 dark:bg-green-900 text-green-600 dark:text-green-400' : 'text-slate-400 dark:text-slate-500 hover:bg-slate-200 dark:hover:bg-slate-600 disabled:opacity-50'}`}
+                      >
+                        <ThumbsUpIcon className="w-4 h-4" />
+                      </button>
+                      <button
+                        onClick={() => handleRating('down')}
+                        disabled={hasFeedback}
+                        aria-label="Bad response"
+                        className={`p-1 rounded-full transition-colors ${isDownvoted ? 'bg-red-100 dark:bg-red-900 text-red-600 dark:text-red-400' : 'text-slate-400 dark:text-slate-500 hover:bg-slate-200 dark:hover:bg-slate-600 disabled:opacity-50'}`}
+                      >
+                        <ThumbsDownIcon className="w-4 h-4" />
+                      </button>
+                    </div>
+                  )}
+                  
+                  {showFeedbackInput && !feedbackSubmitted && (
+                    <form onSubmit={handleFeedbackSubmit} className="mt-2 flex items-center gap-2 animate-fade-in">
+                      <input
+                        type="text"
+                        value={feedbackText}
+                        onChange={(e) => setFeedbackText(e.target.value)}
+                        placeholder="Provide additional feedback..."
+                        className="flex-1 text-sm bg-white dark:bg-slate-600 text-slate-900 dark:text-white rounded-md py-1 px-2 focus:outline-none focus:ring-1 focus:ring-indigo-500 ring-1 ring-inset ring-slate-300 dark:ring-slate-500"
+                        autoFocus
+                      />
+                      <button type="submit" className="px-2 py-1 text-xs font-semibold text-white bg-indigo-600 rounded-md hover:bg-indigo-700">
+                        Submit
+                      </button>
+                    </form>
+                  )}
+                  
+                  {feedbackSubmitted && (
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-2">Thank you for your feedback!</p>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+        );
+      };
+
+      // --- From components/ChatInput.tsx ---
+      const ChatInput = ({ onSendMessage, isLoading }) => {
+        const editorRef = useRef(null);
+        const [hasText, setHasText] = useState(false);
+
+        const suggestionPrompts = [
+            { label: 'Email', value: 'EO' },
+            { label: 'Internal Note', value: 'INV' },
+            { label: 'Chat/RAC Note', value: 'CL' },
+            { label: 'Consult', value: 'CF' },
+            { label: 'Quick Summary', value: 'QS' },
+            { label: 'Platinum Consult', value: 'PC' },
+        ];
+
+        const handleContentChange = (e) => {
+            setHasText(e.target.textContent.trim().length > 0);
+        };
+
+        const handleSubmit = (e) => {
+          e.preventDefault();
+          const editor = editorRef.current;
+          if (editor && editor.textContent.trim() && !isLoading) {
+            onSendMessage(editor.innerHTML); // Send HTML to preserve formatting
+            editor.innerHTML = '';
+            setHasText(false);
+          }
+        };
+
+        const handleSuggestionClick = (templateKey) => {
+          const editor = editorRef.current;
+          if(editor) {
+            editor.focus();
+            document.execCommand('insertText', false, `${templateKey}: `);
+            setHasText(editor.textContent.trim().length > 0);
+          }
+        };
+        
+        const handleFormat = (command) => {
+          const editor = editorRef.current;
+          if (editor) {
+            editor.focus();
+            document.execCommand(command, false, null);
+          }
+        };
+
+        const handleKeyDown = (e) => {
+          if (e.key === 'Enter' && !e.shiftKey) {
+            e.preventDefault();
+            handleSubmit(e);
+          }
+        };
+        
+        const handlePaste = (e) => {
+            e.preventDefault();
+            const text = e.clipboardData.getData('text/plain');
+            document.execCommand('insertText', false, text);
+        };
+
+        const FormatButton = ({ command, children }) => (
+            <button
+                type="button"
+                onMouseDown={(e) => e.preventDefault()} // Prevent editor from losing focus
+                onClick={() => handleFormat(command)}
+                disabled={isLoading}
+                className="p-2 text-slate-500 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-600 rounded-md disabled:opacity-50"
+            >
+                {children}
+            </button>
+        );
+
+        return (
+          <div className="bg-slate-50/80 dark:bg-slate-900/80 p-4 backdrop-blur-sm">
+            <div className="max-w-4xl mx-auto">
+              <div id="format-buttons-container" className="flex flex-wrap items-center gap-2 mb-2 px-2">
+                  {suggestionPrompts.map((prompt) => (
+                      <button
+                      key={prompt.label}
+                      onClick={() => handleSuggestionClick(prompt.value)}
+                      disabled={isLoading}
+                      className="px-3 py-1 text-sm font-medium text-indigo-700 bg-indigo-100 rounded-full hover:bg-indigo-200 dark:bg-indigo-900/50 dark:text-indigo-300 dark:hover:bg-indigo-900/80 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                      >
+                      {prompt.label}
+                      </button>
+                  ))}
+              </div>
+              <div className="flex items-start space-x-4">
+                <div className="flex-1 bg-white dark:bg-slate-700 rounded-2xl ring-1 ring-inset ring-slate-200 dark:ring-0 focus-within:ring-2 focus-within:ring-indigo-500 transition duration-300">
+                    <div
+                        ref={editorRef}
+                        contentEditable={!isLoading}
+                        onInput={handleContentChange}
+                        onKeyDown={handleKeyDown}
+                        onPaste={handlePaste}
+                        data-placeholder="Type your message here, or select a format to load a template..."
+                        className="rich-text-editor relative w-full p-3 min-h-[48px] max-h-64 overflow-y-auto focus:outline-none text-slate-900 dark:text-white"
+                        role="textbox"
+                        aria-multiline="true"
+                    />
+                    <div className="flex items-center justify-start border-t border-slate-200 dark:border-slate-600 p-1">
+                        <FormatButton command="bold">
+                            <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 16 16" fill="currentColor"><path d="M8.21 13.5c-1.93 0-3.04-.9-3.04-2.34 0-1.2.8-2.02 2.13-2.02h.67V8.5H7.21c-1.3 0-2.1.75-2.1 1.8 0 .8.6 1.32 1.56 1.32.92 0 1.5-.42 1.5-1.18h.92c0 1.25-.96 2.06-2.64 2.06zm-1-5.08c0-.7.5-1.18 1.4-1.18.9 0 1.4.5 1.4 1.18 0 .7-.5 1.18-1.4 1.18-.9 0-1.4-.5-1.4-1.18zM4.75 4.5a.75.75 0 000 1.5h1.2c.4 0 .6.18.6.42 0 .22-.17.38-.52.38h-.9a.75.75 0 000 1.5h.9c.82 0 1.5-.4 1.5-1.38 0-.6-.35-1.02-.95-1.18l1.1-.92H4.75z"/></svg>
+                        </FormatButton>
+                        <FormatButton command="italic">
+                            <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 16 16" fill="currentColor"><path d="M7.5 4.75a.75.75 0 000 1.5h.75l-1.5 5.5H5.5a.75.75 0 000 1.5h4a.75.75 0 000-1.5h-.75l1.5-5.5h.75a.75.75 0 000-1.5h-4z"/></svg>
+                        </FormatButton>
+                        <FormatButton command="insertUnorderedList">
+                            <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor"><path fillRule="evenodd" d="M2 4.75A.75.75 0 012.75 4h14.5a.75.75 0 010 1.5H2.75A.75.75 0 012 4.75zm0 5A.75.75 0 012.75 9h14.5a.75.75 0 010 1.5H2.75A.75.75 0 012 9.75zm0 5A.75.75 0 012.75 14h14.5a.75.75 0 010 1.5H2.75A.75.75 0 012 14.75z" clipRule="evenodd" /></svg>
+                        </FormatButton>
+                    </div>
+                </div>
+                  <button
+                    type="submit"
+                    onClick={handleSubmit}
+                    disabled={isLoading || !hasText}
+                    aria-label="Send message"
+                    className="bg-indigo-600 text-white rounded-full p-3 hover:bg-indigo-500 disabled:bg-indigo-400 dark:disabled:bg-slate-600 disabled:cursor-not-allowed transition-colors duration-300 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-slate-100 dark:focus:ring-offset-slate-800 self-end"
+                  >
+                    <SendIcon className="w-6 h-6" />
+                  </button>
+              </div>
+            </div>
+          </div>
+        );
+      };
+      // --- SecurityGate Component ---
+      const SecurityGate = ({ onSuccess }) => {
+        const [answer, setAnswer] = useState('');
+        const inputRef = useRef(null);
+
+        useEffect(() => {
+          inputRef.current?.focus();
+        }, []);
+        
+        const handleSubmit = (e) => {
+          e.preventDefault();
+          // Any answer is accepted, so we just proceed.
+          // The `required` attribute on the input handles empty submissions.
+          onSuccess();
+        };
+
+        return (
+          <div className="flex items-center justify-center h-screen bg-slate-100 dark:bg-slate-900">
+            <div className="w-full max-w-sm p-8 space-y-6 bg-white dark:bg-slate-800 rounded-2xl shadow-xl">
+              <div className="text-center">
+                  <Logo className="w-12 h-12 mx-auto mb-4 text-3xl" />
+                  <h1 className="text-2xl font-bold text-slate-900 dark:text-white">GChat Access</h1>
+                  <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">Please answer the security question to continue.</p>
+              </div>
+              <form onSubmit={handleSubmit} className="space-y-4">
+                  <div>
+                    <label htmlFor="security-question" className="block text-sm font-medium text-slate-700 dark:text-slate-300">
+                      What is the favorite color and zodiac sign of the developer of the app?
+                    </label>
+                    <input
+                      ref={inputRef}
+                      id="security-question"
+                      type="text"
+                      value={answer}
+                      onChange={(e) => setAnswer(e.target.value)}
+                      className="mt-1 block w-full px-3 py-2 bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 rounded-md text-sm shadow-sm placeholder-slate-400
+                        focus:outline-none focus:ring-indigo-500 focus:border-indigo-500"
+                      required
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    className="w-full flex justify-center py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500"
+                  >
+                    Continue
+                  </button>
+              </form>
+            </div>
+          </div>
+        );
+      };
+
+      // --- Main App Component ---
+      const App = () => {
+        const [chatSession, setChatSession] = useState(null);
+        const [messages, setMessages] = useState([]);
+        const [isLoading, setIsLoading] = useState(false);
+        const [error, setError] = useState(null);
+        const chatEndRef = useRef(null);
+        
+        const [isAuthenticated, setIsAuthenticated] = useState(false);
+        const [theme, setTheme] = useState(() => localStorage.getItem('theme') || (window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
+        const [showClock, setShowClock] = useState(false);
+        const [showWalkthrough, setShowWalkthrough] = useState(false);
+        
+        const [workspaceContent, setWorkspaceContent] = useState(() => localStorage.getItem('gchat_workspace_content') || '');
+        const [isCopied, setIsCopied] = useState(false);
+        const [isEditingWorkspace, setIsEditingWorkspace] = useState(false);
+        const workspaceTextAreaRef = useRef(null);
+        const workspaceScrollContainerRef = useRef(null);
+        
+        const [activeMobileTab, setActiveMobileTab] = useState('chat'); // 'chat' or 'workspace'
+
+        const [workspaceHtml, setWorkspaceHtml] = useState('');
+
+        const canRegenerate = useMemo(() => {
+            if (isLoading || messages.length < 2) return false;
+            const lastMessage = messages[messages.length - 1];
+            const hasUserMessage = messages.some(m => m.role === MessageRole.USER);
+            return lastMessage.role === MessageRole.MODEL && lastMessage.text && hasUserMessage;
+        }, [messages, isLoading]);
+
+        useEffect(() => {
+          if (window.marked) {
+            const rawMarkup = window.marked.parse(workspaceContent || '');
+            setWorkspaceHtml(rawMarkup);
+          }
+        }, [workspaceContent]);
+
+        useEffect(() => {
+          if (theme === 'dark') {
+            document.documentElement.classList.add('dark');
+          } else {
+            document.documentElement.classList.remove('dark');
+          }
+          localStorage.setItem('theme', theme);
+        }, [theme]);
+
+        useEffect(() => {
+            localStorage.setItem('gchat_workspace_content', workspaceContent);
+        }, [workspaceContent]);
+
+        useEffect(() => {
+            if (isEditingWorkspace) {
+                workspaceTextAreaRef.current?.focus();
+                const el = workspaceTextAreaRef.current;
+                if (el) {
+                    el.selectionStart = el.selectionEnd = el.value.length;
+                }
+            }
+        }, [isEditingWorkspace]);
+        
+        const initializeChat = useCallback(() => {
+          try {
+            const session = createChatSession();
+            setChatSession(session);
+            setMessages([
+              { role: MessageRole.MODEL, text: "Hello! I'm Gee, your Senior, Solution-Oriented Support Assistant AI. How can I assist you today?", sources: [] }
+            ]);
+            setError(null);
+          } catch (e) {
+            const errorMessage = e instanceof Error ? e.message : "An unknown error occurred during initialization.";
+            if (errorMessage.includes('API key not valid')) {
+                setError("Your API key is invalid. Please check your environment configuration.");
+            } else {
+                setError(errorMessage);
+            }
+            setChatSession(null);
+          }
+        }, []);
+
+        useEffect(() => {
+            if (!isAuthenticated) return;
+            const hasSeen = localStorage.getItem('hasSeenWalkthrough');
+            if (!hasSeen) {
+                setShowWalkthrough(true);
+            }
+            initializeChat();
+        }, [isAuthenticated, initializeChat]);
+
+        useEffect(() => {
+          chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+        }, [messages]);
+        
+        useEffect(() => {
+            const node = workspaceScrollContainerRef.current;
+            if (node && !isEditingWorkspace) { // Only autoscroll in preview mode
+                const isScrolledNearBottom = node.scrollHeight - node.scrollTop <= node.clientHeight + 150;
+                if (isScrolledNearBottom) {
+                    node.scrollTop = node.scrollHeight;
+                }
+            }
+        }, [workspaceContent, isEditingWorkspace]);
+
+        const processAndSetResponse = (response) => {
+            const responseText = response.text;
+            const groundingChunks = response.candidates?.[0]?.groundingMetadata?.groundingChunks || [];
+            const sources = groundingChunks
+              .map(chunk => chunk.web)
+              .filter(Boolean) // Filter out any undefined/null web chunks
+              .map(web => ({ uri: web.uri, title: web.title }))
+              // Deduplicate sources based on URI
+              .filter((source, index, self) => 
+                  index === self.findIndex(s => s.uri === source.uri)
+              );
+
+            setMessages(prev => {
+                const newMessages = [...prev];
+                if (newMessages.length > 0) {
+                    newMessages[newMessages.length - 1] = { 
+                      ...newMessages[newMessages.length - 1], 
+                      text: responseText, 
+                      sources: sources 
+                    };
+                }
+                return newMessages;
+            });
+            setWorkspaceContent(responseText);
+        };
+        
+        const callGemini = useCallback(async (prompt) => {
+          if (!chatSession) {
+            setError("Chat session is not initialized.");
+            return;
+          }
+          
+          setIsLoading(true);
+          setError(null);
+          setActiveMobileTab('workspace');
+
+          try {
+            // Since the user message might have HTML, we need to extract the text content for the API
+            const tempDiv = document.createElement('div');
+            tempDiv.innerHTML = prompt;
+            const textPrompt = tempDiv.textContent || tempDiv.innerText || '';
+
+            const response = await chatSession.sendMessage({ message: textPrompt });
+            processAndSetResponse(response);
+          } catch (e) {
+            const errorMessage = e instanceof Error ? e.message : "An unknown error occurred.";
+            setError(`Error: ${errorMessage}`);
+            // Remove the placeholder model message on error
+            setMessages(prev => prev.slice(0, -1));
+          } finally {
+            setIsLoading(false);
+          }
+        }, [chatSession]);
+
+        const handleSendMessage = useCallback(async (messageHtml) => {
+          setWorkspaceContent('');
+          setIsEditingWorkspace(false); 
+
+          const userMessage = { role: MessageRole.USER, text: messageHtml };
+          setMessages(prev => [...prev, userMessage, { role: MessageRole.MODEL, text: '', sources: [] }]);
+
+          await callGemini(messageHtml);
+        }, [callGemini]);
+        
+        const handleRegenerate = useCallback(async () => {
+            const lastUserMessage = [...messages].reverse().find(m => m.role === MessageRole.USER);
+            if (!lastUserMessage) return;
+
+            setWorkspaceContent('');
+            setIsEditingWorkspace(false);
+            
+            // Remove last model response, keep user message, add placeholder
+            setMessages(prev => [...prev.slice(0, -1), { role: MessageRole.MODEL, text: '', sources: [] }]);
+
+            await callGemini(lastUserMessage.text);
+        }, [messages, callGemini]);
+        
+        const handleFeedback = useCallback((messageIndex, rating, text) => {
+            setMessages(prevMessages =>
+                prevMessages.map((msg, index) => {
+                    if (index !== messageIndex) {
+                        return msg;
+                    }
+                    return {
+                        ...msg,
+                        feedback: {
+                            ...msg.feedback,
+                            rating: rating,
+                            ...(text !== undefined && { text }),
+                        },
+                    };
+                })
+            );
+            console.log(`Feedback for message ${messageIndex}:`, { rating, text });
+        }, []);
+        
+        const handleCopyWorkspace = useCallback(() => {
+            if (!workspaceContent) return;
+
+            const markdownText = workspaceContent;
+            const htmlText = window.marked.parse(markdownText);
+
+            const listener = (event) => {
+                event.preventDefault();
+                event.clipboardData.setData('text/html', htmlText);
+                event.clipboardData.setData('text/plain', markdownText);
+            };
+
+            const fallbackCopy = () => {
+                const textArea = document.createElement("textarea");
+                textArea.value = markdownText;
+                textArea.style.position = 'fixed';
+                textArea.style.top = '-9999px';
+                document.body.appendChild(textArea);
+                textArea.focus();
+                textArea.select();
+                try {
+                    document.execCommand('copy');
+                    setIsCopied(true);
+                    setTimeout(() => setIsCopied(false), 2000);
+                } catch (err) {
+                    console.error('Fallback plain text copy failed', err);
+                }
+                document.body.removeChild(textArea);
+            };
+
+            try {
+                document.addEventListener('copy', listener);
+                const successful = document.execCommand('copy');
+                
+                if (successful) {
+                    setIsCopied(true);
+                    setTimeout(() => setIsCopied(false), 2000);
+                } else {
+                    console.error('Copy command was not successful. Using fallback.');
+                    fallbackCopy();
+                }
+            } catch (e) {
+                console.error('Error executing copy command. Using fallback.', e);
+                fallbackCopy();
+            } finally {
+                document.removeEventListener('copy', listener);
+            }
+        }, [workspaceContent]);
+
+        const handleClearChat = useCallback(() => {
+            initializeChat();
+            setWorkspaceContent('');
+            localStorage.removeItem('gchat_workspace_content');
+            setActiveMobileTab('chat');
+            setIsEditingWorkspace(false);
+        }, [initializeChat]);
+        
+        const handleWalkthroughClose = () => {
+          localStorage.setItem('hasSeenWalkthrough', 'true');
+          setShowWalkthrough(false);
+        };
+        
+        const handleWorkspaceChange = (e) => {
+          setWorkspaceContent(e.target.value);
+        };
+
+        if (!isAuthenticated) {
+            return <SecurityGate onSuccess={() => setIsAuthenticated(true)} />;
+        }
+
+        if (showClock) {
+          return <ScreenSaver onClose={() => setShowClock(false)} />;
+        }
+
+        return (
+          <>
+            {showWalkthrough && <InteractiveWalkthrough onClose={handleWalkthroughClose} />}
+            <div className="flex flex-col h-full bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white font-sans transition-colors duration-300">
+
+              {/* --- Unified Header --- */}
+              <header className="bg-white dark:bg-slate-800 p-4 z-10 flex items-center justify-between sticky top-0 border-b border-slate-200 dark:border-slate-700 flex-shrink-0">
+                <div className="flex items-center gap-3">
+                  <Logo className="w-8 h-8 text-xl" />
+                  <h1 className="text-xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-indigo-500 to-purple-500 hidden sm:block">
+                    GChat
+                  </h1>
+                </div>
+
+                <div className="flex items-center gap-4">
+                  <button 
+                    id="new-chat-button"
+                    onClick={handleClearChat}
+                    disabled={isLoading}
+                    className="flex items-center gap-2 px-3 py-1.5 text-sm font-semibold text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 rounded-md hover:bg-slate-100 dark:hover:bg-slate-600 transition-colors disabled:opacity-50"
+                    aria-label="New Chat"
+                    title="New Chat"
+                  >
+                    <NewChatIcon className="w-5 h-5"/>
+                    <span className="hidden md:inline">New Chat</span>
+                  </button>
+                  <button 
+                    onClick={() => setShowWalkthrough(true)}
+                    className="text-slate-500 dark:text-slate-400 hover:text-indigo-500 dark:hover:text-indigo-400 transition-colors"
+                    aria-label="Show help"
+                    title="Show help"
+                  >
+                    <HelpIcon className="w-6 h-6"/>
+                  </button>
+                  <button 
+                    onClick={() => setShowClock(true)}
+                    className="text-slate-500 dark:text-slate-400 hover:text-indigo-500 dark:hover:text-indigo-400 transition-colors"
+                    aria-label="Show screensaver"
+                    title="Show screensaver"
+                  >
+                    <ClockIcon className="w-6 h-6"/>
+                  </button>
+                </div>
+              </header>
+
+              {/* --- Main Content Area --- */}
+              <main className="flex-1 flex flex-col min-h-0">
+                {/* Mobile Tabs */}
+                <div className="border-b border-slate-200 dark:border-slate-700 md:hidden bg-white dark:bg-slate-800 flex-shrink-0">
+                    <nav className="flex -mb-px space-x-6 px-4" aria-label="Tabs">
+                        <button
+                            onClick={() => setActiveMobileTab('chat')}
+                            className={`whitespace-nowrap py-3 px-1 border-b-2 font-medium text-sm transition-colors ${
+                                activeMobileTab === 'chat'
+                                    ? 'border-indigo-500 text-indigo-600 dark:text-indigo-400'
+                                    : 'border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-300 dark:text-slate-400 dark:hover:text-slate-200 dark:hover:border-slate-600'
+                            }`}
+                        >
+                            Chat
+                        </button>
+                        <button
+                            onClick={() => setActiveMobileTab('workspace')}
+                            className={`whitespace-nowrap py-3 px-1 border-b-2 font-medium text-sm transition-colors ${
+                                activeMobileTab === 'workspace'
+                                    ? 'border-indigo-500 text-indigo-600 dark:text-indigo-400'
+                                    : 'border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-300 dark:text-slate-400 dark:hover:text-slate-200 dark:hover:border-slate-600'
+                            }`}
+                        >
+                            Workspace
+                        </button>
+                    </nav>
+                </div>
+
+                <div className="flex-1 flex flex-row min-h-0">
+                  {/* Left Panel: Chat Interface */}
+                  <div className={`flex-1 flex-col h-full bg-white dark:bg-slate-800 ${activeMobileTab === 'chat' ? 'flex' : 'hidden'} md:flex md:w-1/2`}>
+                      <main className="flex-1 overflow-y-auto p-4 md:p-6">
+                          <div className="max-w-4xl mx-auto">
+                          {messages.map((msg, index) => (
+                              <ChatMessageComponent 
+                                key={index} 
+                                message={msg} 
+                                messageIndex={index} 
+                                onFeedback={handleFeedback}
+                                isLoading={isLoading && index === messages.length - 1 && msg.role === MessageRole.MODEL}
+                              />
+                          ))}
+                          {error && (
+                              <div className="bg-red-500/10 text-red-500 dark:text-red-400 p-3 rounded-lg max-w-4xl mx-auto my-4 text-center text-sm">
+                              {error}
+                              </div>
+                          )}
+                          <div ref={chatEndRef} />
+                          </div>
+                      </main>
+
+                      <footer id="chat-input-area" className="border-t border-slate-200 dark:border-slate-700 flex-shrink-0">
+                          <ChatInput onSendMessage={handleSendMessage} isLoading={isLoading || !chatSession} />
+                      </footer>
+                  </div>
+
+                  {/* Right Panel: Workspace */}
+                  <aside id="workspace-aside" className={`flex-1 flex-col h-full border-l border-slate-200 dark:border-slate-700 ${activeMobileTab === 'workspace' ? 'flex' : 'hidden'} md:flex md:w-1/2`}>
+                      <div className="p-4 border-b border-slate-200 dark:border-slate-700 flex justify-between items-center flex-shrink-0 bg-slate-50 dark:bg-slate-900">
+                          <h2 className="text-lg font-semibold">Workspace</h2>
+                          <div id="workspace-controls" className="flex items-center gap-2">
+                              <button 
+                                  onClick={handleRegenerate}
+                                  disabled={!canRegenerate}
+                                  className="px-4 py-1.5 text-sm font-semibold rounded-md border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-300 bg-white dark:bg-slate-700 hover:bg-slate-100 dark:hover:bg-slate-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                                  title="Get a new response for the last prompt"
+                              >
+                                  REGENERATE
+                              </button>
+                              <button 
+                                  onClick={() => setIsEditingWorkspace(prev => !prev)}
+                                  className="px-4 py-1.5 text-sm font-semibold rounded-md border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-300 bg-white dark:bg-slate-700 hover:bg-slate-100 dark:hover:bg-slate-600 transition-colors"
+                              >
+                                  {isEditingWorkspace ? 'PREVIEW' : 'EDIT'}
+                              </button>
+                              <button 
+                                  onClick={handleCopyWorkspace}
+                                  disabled={!workspaceContent}
+                                  className="px-4 py-1.5 text-sm font-semibold rounded-md bg-indigo-600 text-white hover:bg-indigo-700 disabled:bg-indigo-400 dark:disabled:bg-slate-600 disabled:cursor-not-allowed transition-colors"
+                              >
+                                  {isCopied ? 'COPIED!' : 'COPY'}
+                              </button>
+                          </div>
+                      </div>
+                      
+                      <div className="flex-1 overflow-hidden bg-white dark:bg-slate-800 min-h-0">
+                          {isEditingWorkspace ? (
+                              <textarea
+                                  ref={workspaceTextAreaRef}
+                                  value={workspaceContent}
+                                  onChange={handleWorkspaceChange}
+                                  className="h-full w-full p-4 bg-transparent focus:outline-none resize-none font-mono text-sm leading-6"
+                                  aria-label="Workspace Editor"
+                                  placeholder="You can edit the AI's response here, or paste your own content..."
+                              />
+                          ) : (
+                              <div
+                                  ref={workspaceScrollContainerRef}
+                                  className="h-full w-full overflow-auto p-4"
+                                  aria-label="Workspace Preview"
+                              >
+                                  {workspaceContent ? (
+                                      <div
+                                          className="prose prose-sm dark:prose-invert max-w-none"
+                                          dangerouslySetInnerHTML={{ __html: workspaceHtml }}
+                                      />
+                                  ) : (
+                                      <div className="flex items-center justify-center h-full text-slate-400 dark:text-slate-500">
+                                          <p>Structured content will appear here.</p>
+                                      </div>
+                                  )}
+                              </div>
+                          )}
+                      </div>
+                  </aside>
+                </div>
+              </main>
+            </div>
+          </>
+        );
+      };
+
+      // --- From index.tsx ---
+      const rootElement = document.getElementById('root');
+      if (!rootElement) {
+        throw new Error("Could not find root element to mount to");
+      }
+      const root = ReactDOM.createRoot(rootElement);
+      root.render(
+        <React.StrictMode>
+          <App />
+        </React.StrictMode>
+      );
+    </script>
+  </body>
+</html>
